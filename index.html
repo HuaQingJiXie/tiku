@@ -121,7 +121,7 @@
   .sbar{height:7px; background:#e8e6e0; border-radius:4px; overflow:hidden}
   html[data-theme="dark"] .sbar{background:#2c2c31}
   .sbar i{display:block; height:100%; border-radius:4px}
-  #q-anim{will-change:transform,opacity}
+  #q-anim{will-change:transform,opacity; touch-action:pan-y}
   @keyframes slideL{from{opacity:0; transform:translateX(34px)}to{opacity:1; transform:translateX(0)}}
   @keyframes slideR{from{opacity:0; transform:translateX(-34px)}to{opacity:1; transform:translateX(0)}}
   #q-anim.slide-l{animation:slideL .24s cubic-bezier(.22,.61,.36,1)}
@@ -527,6 +527,56 @@ function toast(msg){
   t.textContent = msg; t.classList.add('show');
   clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1800);
 }
+
+/* ---------- 左右滑动翻页 ---------- */
+(function bindSwipe(){
+  const el = document.getElementById('q-anim');
+  if(!el) return;
+  let sx = 0, sy = 0, dx = 0, active = false, locked = false, drag = false;
+  const clearStyle = () => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
+
+  el.addEventListener('touchstart', e => {
+    if(e.touches.length !== 1) return;
+    active = true; locked = false; drag = false;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0;
+    el.style.transition = '';
+  }, {passive:true});
+
+  el.addEventListener('touchmove', e => {
+    if(!active) return;
+    dx = e.touches[0].clientX - sx;
+    const dy = e.touches[0].clientY - sy;
+    if(!locked){
+      if(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2){ locked = true; drag = true; }
+      else if(Math.abs(dy) > 12){ active = false; return; }
+      else { return; }
+    }
+    if(e.cancelable) e.preventDefault();
+    const pull = Math.max(-26, Math.min(26, dx * 0.32));
+    el.style.transform = 'translateX(' + pull + 'px)';
+    el.style.opacity = String(1 - Math.abs(pull) / 100);
+  }, {passive:false});
+
+  const end = () => {
+    if(!drag){ active = false; return; }
+    const moved = dx;
+    drag = false; active = false;
+    el.style.transition = 'transform .18s ease-out, opacity .18s ease-out';
+    el.style.transform = ''; el.style.opacity = '';
+    setTimeout(() => { el.style.transition = ''; }, 200);
+    if(Math.abs(moved) > 60){
+      if(moved < 0){
+        if(S.pos < S.pool.length - 1) nextQ();
+        else toast('这一组刷完了，共 ' + S.pool.length + ' 题');
+      }else{
+        if(S.pos > 0) prevQ();
+        else toast('已经是第一题了');
+      }
+    }
+  };
+  el.addEventListener('touchend', end, {passive:true});
+  el.addEventListener('touchcancel', () => { active = false; drag = false; clearStyle(); }, {passive:true});
+})();
 
 /* ---------- 启动 ---------- */
 (function init(){
