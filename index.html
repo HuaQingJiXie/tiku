@@ -105,6 +105,20 @@
     opacity:0; pointer-events:none; transition:opacity .2s; z-index:50;
   }
   .toast.show{opacity:1}
+  .sum{display:flex; gap:10px; margin:2px 0 14px}
+  .sum > div{flex:1; border:1px solid var(--line); border-radius:12px; padding:9px 10px; text-align:center}
+  .sum b{display:block; font-size:19px; margin-top:1px}
+  .sum small{color:var(--sub); font-size:11.5px}
+  .srow{padding:10px 1px; border-bottom:1px solid var(--line)}
+  .srow:last-child{border-bottom:0}
+  .srow:active{opacity:.6}
+  .stop{display:flex; justify-content:space-between; align-items:baseline; font-size:14px; margin-bottom:6px; gap:10px}
+  .stop em{font-style:normal; color:var(--sub); font-size:12.5px; white-space:nowrap}
+  .sbar{height:7px; background:#e8e6e0; border-radius:4px; overflow:hidden}
+  html[data-theme="dark"] .sbar{background:#2c2c31}
+  .sbar i{display:block; height:100%; border-radius:4px}
+  .bgood{background:#1e7f4b}.bmid{background:#d09a1b}.bbad{background:#c0392b}
+  .tgood{color:#1e7f4b}.tmid{color:#a8790f}.tbad{color:#c0392b}
 </style>
 </head>
 <body>
@@ -135,6 +149,7 @@
       <button class="btn btn-main" id="start-btn" onclick="startFromHome()">开始刷题</button>
       <button class="btn btn-ghost" id="resume-btn" onclick="resume()" hidden>继续上次（第 <span id="resume-pos">1</span> 题）</button>
       <button class="btn btn-ghost" id="wrong-btn" onclick="startWrong()">只刷错题（<span id="wrong-n">0</span> 题）</button>
+      <button class="btn btn-ghost" id="stats-btn" onclick="show('stats')">我的数据（正确率）</button>
       <div class="hint">答案就在题库里，选中即判对错。错的题会自动进错题本，下次可以直接只刷错的。</div>
     </div>
   </section>
@@ -170,6 +185,15 @@
       <button class="btn btn-ghost" onclick="clearWrong()">清空错题本</button>
     </div>
   </section>
+  <!-- 我的数据 -->
+  <section id="stats" hidden>
+    <div class="card">
+      <div class="label">我的数据 · <span id="stats-bank"></span></div>
+      <div class="sum" id="stats-sum"></div>
+      <div id="stats-list"></div>
+      <div class="hint">点某一行直接刷这一章。绿色 ≥80%，黄色 60–79%，红色 &lt;60%；没做过的章节显示“未做”。</div>
+    </div>
+  </section>
 </main>
 
 <div class="toast" id="toast"></div>
@@ -181,7 +205,7 @@ let B = 0;
 let ITEMS = BANKS[0].items, CHS = BANKS[0].chapters;
 function bankName(){ return BANKS[B].name; }
 let S = { ch:-1, t:'全部', shuffle:false, pool:[], pos:0, answers:{}, session:null };
-let wrongMap = {}, uiAnswered = false, uiSel = [], uiCur = null;
+let wrongMap = {}, statsMap = {}, uiAnswered = false, uiSel = [], uiCur = null;
 
 /* ---------- 存储 ---------- */
 const LS_THEME = 'tiku_theme';
@@ -195,6 +219,7 @@ function loadStore(){
   try{
     const o = readStore();
     wrongMap = o.wrong || {};
+    statsMap = o.stats || {};
     S.session = (o.session && Array.isArray(o.session.pool) && o.session.pool.length) ? o.session : null;
   }catch(e){}
   const th = localStorage.getItem(LS_THEME);
@@ -205,7 +230,7 @@ function saveSession(){
   o.session = (S.pool.length && S.pos < S.pool.length) ? {pool:S.pool, pos:S.pos, answers:S.answers, ch:S.ch, t:S.t, shuffle:S.shuffle, at:Date.now()} : null;
   writeStore(o);
 }
-function saveWrong(){ const o = readStore(); o.wrong = wrongMap; writeStore(o); }
+function saveWrong(){ const o = readStore(); o.wrong = wrongMap; o.stats = statsMap; writeStore(o); }
 
 /* ---------- 主题 ---------- */
 function toggleTheme(){
@@ -354,6 +379,9 @@ function settle(ok, chosen, ans){
   document.getElementById('submit-btn').hidden = true;
   document.getElementById('next-btn').disabled = false;
   if(ok){ delete wrongMap[uiCur]; } else { wrongMap[uiCur] = (wrongMap[uiCur]||0) + 1; }
+  const st = statsMap[uiCur] || [0, 0];
+  if(ok) st[0]++; else st[1]++;
+  statsMap[uiCur] = st;
   saveWrong(); saveSession();
   reveal(S.answers[S.pos]);
 }
@@ -397,6 +425,47 @@ function finish(){
   toast(`本组 ${total} 题，答对 ${right} 题`);
 }
 
+/* ---------- 正确率 ---------- */
+function statsFor(ch){
+  let r = 0, w = 0;
+  ITEMS.forEach((q, i) => {
+    if(ch >= 0 && q.c !== ch) return;
+    const st = statsMap[i];
+    if(!st) return;
+    r += st[0] || 0; w += st[1] || 0;
+  });
+  const total = r + w;
+  return { r, w, total, rate: total ? Math.round(r * 100 / total) : -1 };
+}
+function rateCls(rate){ return rate < 0 ? '' : (rate >= 80 ? 'tgood' : (rate >= 60 ? 'tmid' : 'tbad')); }
+function rateBar(rate){ return rate < 0 ? 'bmid' : (rate >= 80 ? 'bgood' : (rate >= 60 ? 'bmid' : 'bbad')); }
+function renderStats(){
+  document.getElementById('stats-bank').textContent = bankName();
+  const all = statsFor(-1);
+  const wrongTot = Object.keys(wrongMap).length;
+  document.getElementById('stats-sum').innerHTML =
+    `<div><small>已做</small><b>${all.total}</b></div>` +
+    `<div><small>正确率</small><b class="${rateCls(all.rate)}">${all.rate < 0 ? '—' : all.rate + '%'}</b></div>` +
+    `<div><small>错题本</small><b>${wrongTot}</b></div>`;
+  const box = document.getElementById('stats-list');
+  box.innerHTML = CHS.map((name, i) => {
+    const st = statsFor(i);
+    const label = (BANKS[B].labels || [])[i] || name.slice(0, 6);
+    const pct = st.rate < 0 ? 0 : st.rate;
+    const txt = st.rate < 0 ? '未做' : st.rate + '% · ' + st.total + ' 题';
+    return `<div class="srow" onclick="drillCh(${i})">
+      <div class="stop"><span>${label}</span><em class="${rateCls(st.rate)}">${txt}</em></div>
+      <div class="sbar"><i class="${rateBar(st.rate)}" style="width:${pct}%"></i></div>
+    </div>`;
+  }).join('');
+}
+function drillCh(i){
+  saveSession();
+  S.ch = i; S.t = '全部'; S.shuffle = false;
+  show('home');
+  startFromHome();
+}
+
 /* ---------- 错题本 ---------- */
 function renderWrong(){
   const ids = Object.keys(wrongMap).map(Number).filter(i=>ITEMS[i]).sort((a,b)=>a-b);
@@ -416,10 +485,11 @@ function clearWrong(){
 
 /* ---------- 导航 ---------- */
 function show(id){
-  ['home','quiz','wrong'].forEach(x => document.getElementById(x).hidden = (x !== id));
+  ['home','quiz','wrong','stats'].forEach(x => document.getElementById(x).hidden = (x !== id));
   document.getElementById('home-btn').hidden = (id === 'home');
   if(id === 'home'){ renderHome(); }
   if(id === 'wrong'){ renderWrong(); }
+  if(id === 'stats'){ renderStats(); }
 }
 function goHome(){ if(document.getElementById('quiz').hidden===false) saveSession(); show('home'); }
 function toast(msg){
