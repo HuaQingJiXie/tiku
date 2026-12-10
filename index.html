@@ -121,6 +121,14 @@
   .sbar{height:7px; background:#e8e6e0; border-radius:4px; overflow:hidden}
   html[data-theme="dark"] .sbar{background:#2c2c31}
   .sbar i{display:block; height:100%; border-radius:4px}
+  #q-anim{will-change:transform,opacity}
+  @keyframes slideL{from{opacity:0; transform:translateX(34px)}to{opacity:1; transform:translateX(0)}}
+  @keyframes slideR{from{opacity:0; transform:translateX(-34px)}to{opacity:1; transform:translateX(0)}}
+  #q-anim.slide-l{animation:slideL .24s cubic-bezier(.22,.61,.36,1)}
+  #q-anim.slide-r{animation:slideR .24s cubic-bezier(.22,.61,.36,1)}
+  @media (prefers-reduced-motion: reduce){
+    #q-anim.slide-l,#q-anim.slide-r{animation:none}
+  }
   .bgood{background:#1e7f4b}.bmid{background:#d09a1b}.bbad{background:#c0392b}
   .tgood{color:#1e7f4b}.tmid{color:#a8790f}.tbad{color:#c0392b}
 </style>
@@ -169,10 +177,12 @@
       <span id="q-pos"></span>
     </div>
     <div class="card">
-      <div class="stem" id="q-stem"></div>
-      <div id="q-body"></div>
-      <button class="btn btn-main" id="submit-btn" onclick="submitMulti()" hidden>提交答案</button>
-      <div id="q-fb"></div>
+      <div id="q-anim">
+        <div class="stem" id="q-stem"></div>
+        <div id="q-body"></div>
+        <button class="btn btn-main" id="submit-btn" onclick="submitMulti()" hidden>提交答案</button>
+        <div id="q-fb"></div>
+      </div>
       <div class="row" style="margin-top:12px">
         <button class="btn btn-ghost" onclick="prevQ()">上一题</button>
         <button class="btn btn-main" id="next-btn" onclick="nextQ()">下一题</button>
@@ -331,7 +341,14 @@ function resume(){
 }
 
 /* ---------- 单题 ---------- */
-function renderQuestion(){
+function playSlide(dir){
+  const el = document.getElementById('q-anim');
+  if(!el || !dir) return;
+  el.classList.remove('slide-l','slide-r');
+  void el.offsetWidth;
+  el.classList.add(dir === 'l' ? 'slide-l' : 'slide-r');
+}
+function renderQuestion(dir){
   const qi = S.pool[S.pos];
   const q = ITEMS[qi];
   uiCur = qi; uiAnswered = !!S.answers[S.pos]; uiSel = [];
@@ -358,6 +375,7 @@ function renderQuestion(){
   document.getElementById('next-btn').disabled = false;
   document.getElementById('next-btn').textContent = (S.pos === S.pool.length-1) ? '完成' : '下一题';
   if(uiAnswered) reveal(S.answers[S.pos]);
+  playSlide(dir);
   window.scrollTo({top:0, behavior:'instant'});
 }
 function pickTF(v){
@@ -423,11 +441,11 @@ function reveal(a){
   fb.innerHTML = html;
 }
 function nextQ(){
-  if(S.pos < S.pool.length - 1){ S.pos++; saveSession(); renderQuestion(); }
+  if(S.pos < S.pool.length - 1){ S.pos++; saveSession(); renderQuestion('l'); }
   else { toast('这一组刷完了，共 ' + S.pool.length + ' 题'); finish(); }
 }
 function prevQ(){
-  if(S.pos > 0){ S.pos--; saveSession(); renderQuestion(); }
+  if(S.pos > 0){ S.pos--; saveSession(); renderQuestion('r'); }
 }
 function finish(){
   const total = S.pool.length;
