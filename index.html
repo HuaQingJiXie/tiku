@@ -201,6 +201,59 @@
   .bgood{background:#1e7f4b}.bmid{background:#d09a1b}.bbad{background:#c0392b}
   .tgood{color:#1e7f4b}.tmid{color:#a8790f}.tbad{color:#c0392b}
 
+
+  /* ===== 左下角返回按钮（液态玻璃） ===== */
+  .back-fab{
+    position:fixed; left:12px; bottom:calc(56px + env(safe-area-inset-bottom));
+    width:48px; height:48px; border-radius:50%; padding:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:#b3271e; z-index:58; overflow:hidden;
+    border:1px solid rgba(255,255,255,.62);
+    background:
+      radial-gradient(120% 110% at 30% 12%, rgba(255,255,255,.62) 0%, rgba(255,255,255,.22) 40%, rgba(255,255,255,.06) 68%, rgba(255,255,255,.14) 100%),
+      rgba(255,255,255,.16);
+    -webkit-backdrop-filter:blur(16px) saturate(190%);
+    backdrop-filter:blur(16px) saturate(190%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.9),
+      inset 0 -3px 8px rgba(255,255,255,.28),
+      inset 0 0 0 1px rgba(255,255,255,.30),
+      0 6px 18px rgba(70,35,20,.14),
+      0 1px 2px rgba(0,0,0,.10);
+    transition:transform .18s cubic-bezier(.34,1.56,.64,1), opacity .18s ease, box-shadow .18s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  /* 顶部高光弧，模拟玻璃折射 */
+  .back-fab::after{
+    content:''; position:absolute; left:6%; right:6%; top:2%; height:48%;
+    border-radius:50%;
+    background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0));
+    filter:blur(2px); pointer-events:none;
+  }
+  .back-fab svg{width:22px; height:22px; display:block; position:relative; z-index:1;
+                filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
+  .back-fab:active{transform:scale(.92); box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 3px 10px rgba(70,35,20,.18)}
+  .back-fab.is-off{opacity:0; pointer-events:none; transform:scale(.82)}
+  html[data-theme="dark"] .back-fab{
+    border-color:rgba(255,255,255,.22); color:#ff8f80;
+    background:
+      radial-gradient(130% 120% at 32% 16%, rgba(255,255,255,.26) 0%, rgba(255,255,255,.10) 40%, rgba(255,255,255,.04) 68%, rgba(255,255,255,.07) 100%),
+      rgba(46,44,50,.42);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.30),
+      inset 0 -2px 6px rgba(255,255,255,.06),
+      0 6px 18px rgba(0,0,0,.42),
+      0 1px 2px rgba(0,0,0,.3);
+  }
+  html[data-theme="dark"] .back-fab::after{
+    background:linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0))
+  }
+  @media (max-width:400px){
+    .back-fab{left:10px; bottom:calc(52px + env(safe-area-inset-bottom)); width:44px; height:44px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .back-fab{transition:none}
+  }
 </style>
 </head>
 <body>
@@ -306,6 +359,12 @@
 </main>
 
 <div id="fx"></div>
+<button class="back-fab is-off" id="back-fab" aria-label="返回首页" onclick="goHome()">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15 5l-7 7 7 7"/>
+  </svg>
+</button>
+
 <footer class="site-foot">Bz</footer>
 
 <div class="toast" id="toast"></div>
@@ -815,6 +874,7 @@ function clearWrong(){
 function show(id){
   ['home','quiz','wrong','stats','notes'].forEach(x => document.getElementById(x).hidden = (x !== id));
   document.getElementById('home-btn').hidden = (id === 'home');
+  document.getElementById('back-fab').classList.toggle('is-off', id === 'home');
   if(id === 'home'){ renderHome(); }
   if(id === 'wrong'){ renderWrong(); }
   if(id === 'stats'){ renderStats(); }
