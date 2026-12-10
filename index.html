@@ -129,6 +129,34 @@
   @media (prefers-reduced-motion: reduce){
     #q-anim.slide-l,#q-anim.slide-r{animation:none}
   }
+  .enc{display:flex; flex-direction:column; align-items:center; gap:7px; margin:16px 0 6px}
+  .enc-btn{
+    border:1px solid var(--line); background:var(--card); color:var(--text);
+    border-radius:22px; padding:9px 22px; font-size:14px; font-weight:600;
+    box-shadow:var(--shadow); transition:transform .12s ease;
+  }
+  .enc-btn:active{transform:scale(.95)}
+  .enc-note{font-size:12px; color:var(--sub)}
+  .enc-note b{color:var(--text); font-size:13px}
+  #fx{position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden}
+  .cf{position:absolute; border-radius:2px; animation:cfFall linear forwards}
+  @keyframes cfFall{
+    from{transform:translate3d(0,0,0) rotate(0deg); opacity:1}
+    to{transform:translate3d(var(--dx), var(--dy), 0) rotate(540deg); opacity:0}
+  }
+  .pop{
+    position:fixed; left:50%; transform:translateX(-50%); z-index:61;
+    background:var(--card); border:1px solid var(--line); border-radius:18px;
+    padding:8px 16px; font-size:13.5px; box-shadow:var(--shadow);
+    animation:popUp 1.9s ease forwards; pointer-events:none; white-space:nowrap;
+  }
+  @keyframes popUp{
+    0%{opacity:0; transform:translate(-50%,10px)}
+    15%{opacity:1; transform:translate(-50%,0)}
+    75%{opacity:1; transform:translate(-50%,-6px)}
+    100%{opacity:0; transform:translate(-50%,-20px)}
+  }
+  @media (prefers-reduced-motion: reduce){ .cf{display:none} }
   .bgood{background:#1e7f4b}.bmid{background:#d09a1b}.bbad{background:#c0392b}
   .tgood{color:#1e7f4b}.tmid{color:#a8790f}.tbad{color:#c0392b}
 </style>
@@ -188,6 +216,10 @@
         <button class="btn btn-main" id="next-btn" onclick="nextQ()">下一题</button>
       </div>
     </div>
+    <div class="enc">
+      <button class="enc-btn" id="enc-btn" onclick="encourage()">给我加个油</button>
+      <div class="enc-note" id="enc-note">今天已刷 <b>0</b> 题</div>
+    </div>
     <div class="hint" id="q-tip"></div>
   </section>
 
@@ -211,6 +243,7 @@
   </section>
 </main>
 
+<div id="fx"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -376,6 +409,7 @@ function renderQuestion(dir){
   document.getElementById('next-btn').textContent = (S.pos === S.pool.length-1) ? '完成' : '下一题';
   if(uiAnswered) reveal(S.answers[S.pos]);
   playSlide(dir);
+  renderEnc();
   window.scrollTo({top:0, behavior:'instant'});
 }
 function pickTF(v){
@@ -409,6 +443,7 @@ function settle(ok, chosen, ans){
   document.getElementById('submit-btn').hidden = true;
   document.getElementById('next-btn').disabled = false;
   if(ok){ delete wrongMap[uiCur]; } else { wrongMap[uiCur] = (wrongMap[uiCur]||0) + 1; }
+  bumpDaily();
   const st = statsMap[uiCur] || [0, 0];
   if(ok) st[0]++; else st[1]++;
   statsMap[uiCur] = st;
@@ -453,6 +488,89 @@ function finish(){
   saveSession();
   show('home'); renderHome();
   toast(`本组 ${total} 题，答对 ${right} 题`);
+}
+
+/* ---------- 今日打卡与鼓励 ---------- */
+const DAILY_KEY = 'tiku_daily';
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+let daily = (function(){
+  try{
+    const o = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}');
+    if(o && o.d === todayStr()) return {d:o.d, n:o.n||0, hits:o.hits||[]};
+  }catch(e){}
+  return {d: todayStr(), n: 0, hits: []};
+})();
+function saveDaily(){ try{ localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); }catch(e){} }
+function dailyRoll(){
+  if(daily.d !== todayStr()) daily = {d: todayStr(), n: 0, hits: []};
+}
+function renderEnc(){
+  dailyRoll();
+  const note = document.getElementById('enc-note');
+  if(note) note.innerHTML = '今天已刷 <b>' + daily.n + '</b> 题';
+}
+const PRAISE = [
+  '再来五道就收工',
+  '这速度，坐过站都值了',
+  '错的都记住，就不算亏',
+  '稳住，别飘',
+  '背到一个算一个',
+  '再刷十道，去喝杯奶茶',
+  '你这状态，考场上认得出来'
+];
+function confetti(origin, count){
+  const layer = document.getElementById('fx');
+  if(!layer) return;
+  const colors = ['#c0392b','#e0a500','#1e7f4b','#2f6fb0','#8e44ad','#e67e22'];
+  for(let i = 0; i < count; i++){
+    const p = document.createElement('i');
+    const w = 5 + Math.random() * 5;
+    p.className = 'cf';
+    p.style.width = w + 'px';
+    p.style.height = (w * 0.55) + 'px';
+    p.style.background = colors[i % colors.length];
+    p.style.left = (origin ? origin.x : Math.random() * window.innerWidth) + 'px';
+    p.style.top = (origin ? origin.y : -14) + 'px';
+    p.style.setProperty('--dx', (Math.random() * 220 - 110).toFixed(0) + 'px');
+    p.style.setProperty('--dy', (origin ? (60 + Math.random() * 160) : (window.innerHeight * 0.7)).toFixed(0) + 'px');
+    p.style.animationDuration = (0.9 + Math.random() * 0.7).toFixed(2) + 's';
+    p.style.animationDelay = (Math.random() * 0.18).toFixed(2) + 's';
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 2400);
+  }
+}
+function popText(msg, anchor){
+  const d = document.createElement('div');
+  d.className = 'pop';
+  d.textContent = msg;
+  if(anchor){
+    d.style.top = Math.max(12, anchor.top - 46) + 'px';
+  }else{
+    d.style.top = '78px';
+  }
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 2000);
+}
+function encourage(){
+  const btn = document.getElementById('enc-btn');
+  const r = btn.getBoundingClientRect();
+  confetti({x: r.left + r.width / 2, y: r.top + r.height / 2}, 18);
+  popText(PRAISE[Math.floor(Math.random() * PRAISE.length)], r);
+  try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+}
+function bumpDaily(){
+  dailyRoll();
+  daily.n++;
+  saveDaily();
+  renderEnc();
+  const goals = [10, 20, 30, 50, 80, 120, 180];
+  if(goals.indexOf(daily.n) >= 0 || (daily.n > 180 && daily.n % 60 === 0)){
+    confetti(null, 46);
+    popText('今日已刷 ' + daily.n + ' 题，稳住这个节奏');
+  }
 }
 
 /* ---------- 正确率 ---------- */
