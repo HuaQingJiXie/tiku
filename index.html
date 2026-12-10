@@ -1010,10 +1010,15 @@ function toast(msg){
       if(el.classList.contains('is-off')) return;
       const base = (it.base === 56 && narrow) ? 52 : it.base;
       const want = visBottom - base - pad;           // 期望的底边（可视区坐标）
-      const gap = want - el.getBoundingClientRect().bottom;
+      let gap = want - el.getBoundingClientRect().bottom;
       if(Math.abs(gap) > 1.5){                       // 只有真的偏了才修，正常设备保持 0 位移
+        const prev = el.style.transition;
+        el.style.transition = 'none';                // 关掉过渡再量，避免量到动画中间值
+        gap = want - el.getBoundingClientRect().bottom;
         it.y += gap;
         el.style.setProperty('--pinY', it.y.toFixed(1) + 'px');
+        void el.offsetHeight;                        // 立即生效，不产生滑动感
+        el.style.transition = prev;
       }
     });
   }
