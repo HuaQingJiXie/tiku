@@ -28,12 +28,22 @@
   html,body{margin:0;padding:0}
   body{
     background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-family:var(--font);
     font-size:16px; line-height:1.65;
     padding-bottom:env(safe-area-inset-bottom);
   }
+  :root{
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --font-pf:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --font-st:"Songti SC","SimSun","STSong","Noto Serif SC",serif;
+    --font-kt:"Kaiti SC","KaiTi","STKaiti","Noto Serif SC",serif;
+    --font-fs:"FangSong","STFangsong","Fangsong SC","Songti SC","Noto Serif SC",serif;
+  }
+  html[data-font="pf"]{--font:var(--font-pf)}
+  html[data-font="st"]{--font:var(--font-st)}
+  html[data-font="kt"]{--font:var(--font-kt)}
+  html[data-font="fs"]{--font:var(--font-fs)}
   header{
-    position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
     padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--line);
   }
   header h1{font-size:16px; margin:0; font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -206,6 +216,10 @@
       <button class="btn btn-ghost" id="stats-btn" onclick="show('stats')">我的数据（正确率）</button>
       <div class="hint">答案就在题库里，选中即判对错。错的题会自动进错题本，下次可以直接只刷错的。</div>
     </div>
+    <div class="card">
+      <div class="label" style="text-align:center">字体</div>
+      <div class="chips" id="font-chips" style="justify-content:center"></div>
+    </div>
   </section>
 
   <!-- 刷题 -->
@@ -303,6 +317,26 @@ function reloadPage(){
   location.replace(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now());
 }
 
+/* ---------- 字体 ---------- */
+const FONT_KEY = 'tiku_font';
+const FONTS = [['pf', '苹方'], ['st', '宋体'], ['kt', '楷体'], ['fs', '仿宋']];
+function applyFont(k){
+  document.documentElement.setAttribute('data-font', k);
+}
+function setFont(k){
+  applyFont(k);
+  try{ localStorage.setItem(FONT_KEY, k); }catch(e){}
+  renderFonts();
+}
+function renderFonts(){
+  const w = document.getElementById('font-chips');
+  if(!w) return;
+  const cur = document.documentElement.getAttribute('data-font') || 'pf';
+  w.innerHTML = FONTS.map(([k, n]) =>
+    `<button class="chip" aria-pressed="${cur === k}" onclick="setFont('${k}')">${n}</button>`
+  ).join('');
+}
+
 /* ---------- 主题 ---------- */
 function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme');
@@ -321,6 +355,7 @@ function counts(ch, t){
   return ITEMS.filter(q => (ch < 0 || q.c === ch) && (t === '全部' || q.t === t)).length;
 }
 function renderHome(){
+  renderFonts();
   document.getElementById('hdr-title').textContent = bankName() + '题库';
   const bw = document.getElementById('b-chips');
   bw.innerHTML = BANKS.map((b,i) =>
@@ -724,6 +759,7 @@ function markSwipeSeen(){
     document.documentElement.setAttribute('data-theme',
       window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   }
+  try{ applyFont(localStorage.getItem(FONT_KEY) || 'pf'); }catch(e){ applyFont('pf'); }
   loadStore(); syncThemeBtn(); renderHome();
   try{ if(localStorage.getItem('tiku_swipe_seen')) document.getElementById('swipe-tip').hidden = true; }catch(e){}
   document.title = bankName() + ' · 刷题';
