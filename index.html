@@ -140,6 +140,8 @@
     background:var(--bg); border-left:3px solid var(--accent);
     border-radius:6px; padding:7px 10px; white-space:pre-wrap; word-break:break-word;
   }
+  .why{font-size:13px; line-height:1.6; color:#c0392b; margin-top:5px; font-weight:600}
+  html[data-theme="dark"] .why{color:#ff8f80}
   .note-card{padding:12px 14px}
   .note-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
   .note-state{font-size:11.5px; color:var(--sub)}
@@ -526,6 +528,25 @@ function reveal(a){
   const fb = document.getElementById('q-fb');
   let html = `<div class="fb ${ok?'ok':'bad'}"><div class="t">${ok?'答对了':'答错了'}</div>
     <div>正确答案：<span class="ans">${q.a}</span></div>`;
+  if(!ok && q.t === '多选'){
+    const picked = chosen.split('').filter(Boolean).sort();
+    const ansKeys = q.a.split('');
+    let why = '';
+    if(!picked.length){
+      why = '这题没作答';
+    }else{
+      const miss = ansKeys.filter(k => picked.indexOf(k) < 0);
+      const extra = picked.filter(k => ansKeys.indexOf(k) < 0);
+      if(miss.length && extra.length){
+        why = '漏了 ' + miss.join('、') + '，又多了 ' + extra.join('、') + '（你选的是 ' + picked.join('') + '）';
+      }else if(miss.length){
+        why = '少选了 ' + miss.join('、') + '，考试里少选这题就是 0 分';
+      }else if(extra.length){
+        why = '多选了 ' + extra.join('、') + '，多一个整题就没分';
+      }
+    }
+    if(why) html += `<div class="why">${why}</div>`;
+  }
   if(q.e) html += `<div class="expl">${q.e}</div>`;
   html += `</div>`;
   fb.innerHTML = html;
