@@ -36,11 +36,15 @@
     position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
     padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--line);
   }
-  header h1{font-size:16px; margin:0; font-weight:600; flex:1}
+  header h1{font-size:16px; margin:0; font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   header .sub{font-size:12px; color:var(--sub); font-weight:400; margin-left:6px}
   .icon-btn{
     border:1px solid var(--line); background:var(--card); color:var(--text);
-    border-radius:10px; padding:6px 10px; font-size:13px; cursor:pointer;
+    border-radius:10px; padding:6px 10px; font-size:13px; cursor:pointer; flex:0 0 auto;
+  }
+  @media (max-width:400px){
+    header{gap:7px; padding:10px 11px}
+    .icon-btn{padding:6px 8px; font-size:12.5px}
   }
   main{padding:14px 14px 40px; max-width:720px; margin:0 auto}
   .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow); margin-bottom:12px}
@@ -124,6 +128,7 @@
 <body>
 <header>
   <h1><span id="hdr-title">题库</span><span class="sub" id="hdr-sub"></span></h1>
+  <button class="icon-btn" id="reload-btn" onclick="reloadPage()">刷新</button>
   <button class="icon-btn" id="theme-btn" onclick="toggleTheme()">深色</button>
   <button class="icon-btn" id="home-btn" onclick="goHome()" hidden>首页</button>
 </header>
@@ -231,6 +236,13 @@ function saveSession(){
   writeStore(o);
 }
 function saveWrong(){ const o = readStore(); o.wrong = wrongMap; o.stats = statsMap; writeStore(o); }
+
+/* ---------- 刷新 ---------- */
+function reloadPage(){
+  try{ if(!document.getElementById('quiz').hidden) saveSession(); }catch(e){}
+  const base = location.pathname + location.search;
+  location.replace(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now());
+}
 
 /* ---------- 主题 ---------- */
 function toggleTheme(){
