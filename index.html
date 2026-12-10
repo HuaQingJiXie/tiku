@@ -758,8 +758,48 @@ const PRAISE = [
   '稳住，别飘',
   '背到一个算一个',
   '再刷十道，去喝杯奶茶',
-  '你这状态，考场上认得出来'
+  '你这状态，考场上认得出来',
+  '手指头都比脑子熟了吧',
+  '这几道拿下，分就到手了',
+  '别慌，全选错的才叫慌',
+  '地铁坐到哪，题就刷到哪',
+  '这波不亏，记住就行',
+  '错题本又薄了一层',
+  '累了就闭眼过一遍，别硬扛',
+  '一章一章啃，慢慢就啃完了',
+  '这题要是真考，你就赚了',
+  '别怕忘，忘了再看一遍',
+  '看得进去就是本事',
+  '多选题手别抖',
+  '判断题就俩字，别想太多',
+  '现在多想一秒，考场少错一分',
+  '手机屏幕都快看热了',
+  '背完这章就奖励自己',
+  '这一页翻过去，分就到手',
+  '稳住节奏，别追速度',
+  '今天多刷十道，明天少熬半小时',
+  '错了不怕，怕的是不回头看',
+  '坐地铁还刷题，这劲头可以',
+  '再撑一会儿，快到站了',
+  '记住一半也是赚'
 ];
+let praiseDeck = [], lastPraise = '';
+function nextPraise(){
+  if(!praiseDeck.length){
+    praiseDeck = PRAISE.slice();
+    for(let i = praiseDeck.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = praiseDeck[i]; praiseDeck[i] = praiseDeck[j]; praiseDeck[j] = t;
+    }
+    // 一轮结束时，别让新的一轮紧接着又来同一句
+    if(praiseDeck.length > 1 && praiseDeck[praiseDeck.length - 1] === lastPraise){
+      const t = praiseDeck[0]; praiseDeck[0] = praiseDeck[praiseDeck.length - 1]; praiseDeck[praiseDeck.length - 1] = t;
+    }
+  }
+  const v = praiseDeck.pop();
+  lastPraise = v;
+  return v;
+}
 function confetti(origin, count){
   const layer = document.getElementById('fx');
   if(!layer) return;
@@ -782,6 +822,7 @@ function confetti(origin, count){
   }
 }
 function popText(msg, anchor){
+  document.querySelectorAll('.pop').forEach(e => e.remove());
   const d = document.createElement('div');
   d.className = 'pop';
   d.textContent = msg;
@@ -797,7 +838,7 @@ function encourage(){
   const btn = document.getElementById('enc-btn');
   const r = btn.getBoundingClientRect();
   confetti({x: r.left + r.width / 2, y: r.top + r.height / 2}, 18);
-  popText(PRAISE[Math.floor(Math.random() * PRAISE.length)], r);
+  popText(nextPraise(), r);
   try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
 }
 function bumpDaily(){
