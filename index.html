@@ -50,6 +50,7 @@
   main{padding:14px 14px 64px; max-width:720px; margin:0 auto}
   .site-foot{
     position:fixed; left:0; right:0; bottom:calc(8px + env(safe-area-inset-bottom));
+    transform:translateY(var(--pinY,0px));
     text-align:center; font-size:12.5px; letter-spacing:1.5px;
     color:var(--sub); opacity:.65; pointer-events:none; z-index:15;
   }
@@ -221,6 +222,7 @@
       inset 0 0 0 1px rgba(255,255,255,.30),
       0 6px 18px rgba(70,35,20,.14),
       0 1px 2px rgba(0,0,0,.10);
+    transform:translateY(var(--pinY,0px));
     transition:transform .18s cubic-bezier(.34,1.56,.64,1), opacity .18s ease, box-shadow .18s ease;
     -webkit-tap-highlight-color:transparent;
   }
@@ -233,8 +235,8 @@
   }
   .back-fab svg{width:22px; height:22px; display:block; position:relative; z-index:1;
                 filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
-  .back-fab:active{transform:scale(.92); box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 3px 10px rgba(70,35,20,.18)}
-  .back-fab.is-off{opacity:0; pointer-events:none; transform:scale(.82)}
+  .back-fab:active{transform:translateY(var(--pinY,0px)) scale(.92); box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 3px 10px rgba(70,35,20,.18)}
+  .back-fab.is-off{opacity:0; pointer-events:none; transform:translateY(var(--pinY,0px)) scale(.82)}
   html[data-theme="dark"] .back-fab{
     border-color:rgba(255,255,255,.22); color:#ff8f80;
     background:
@@ -980,6 +982,54 @@ function toast(msg){
 })();
 
 /* ---------- 启动 ---------- */
+/* ---------- 页脚与返回按钮兜底吸底 ---------- */
+(function pinChrome(){
+  const foot = document.querySelector('.site-foot');
+  const fab  = document.getElementById('back-fab');
+  if(!foot && !fab) return;
+
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:0;height:0;padding-bottom:env(safe-area-inset-bottom);';
+  document.body.appendChild(probe);
+  const safe = () => parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+
+  const items = [];
+  if(foot) items.push({el:foot, base:8,  y:0});
+  if(fab)  items.push({el:fab,  base:56, y:0});
+
+  let raf = 0;
+  function place(){
+    raf = 0;
+    const vv = window.visualViewport;
+    const visBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+    const narrow = window.matchMedia('(max-width:400px)').matches;
+    const pad = safe();
+    items.forEach(it => {
+      const el = it.el;
+      if(el.offsetHeight === 0) return;              // 隐藏状态（如首页的返回按钮）跳过
+      if(el.classList.contains('is-off')) return;
+      const base = (it.base === 56 && narrow) ? 52 : it.base;
+      const want = visBottom - base - pad;           // 期望的底边（可视区坐标）
+      const gap = want - el.getBoundingClientRect().bottom;
+      if(Math.abs(gap) > 1.5){                       // 只有真的偏了才修，正常设备保持 0 位移
+        it.y += gap;
+        el.style.setProperty('--pinY', it.y.toFixed(1) + 'px');
+      }
+    });
+  }
+  function schedule(){ if(!raf) raf = requestAnimationFrame(place); }
+
+  window.addEventListener('scroll', schedule, {passive:true});
+  window.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', schedule);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('scroll', schedule);
+    window.visualViewport.addEventListener('resize', schedule);
+  }
+  document.addEventListener('click', () => setTimeout(schedule, 80), true);
+  schedule(); setTimeout(schedule, 300); setTimeout(schedule, 1200);
+})();
+
 (function init(){
   if(!document.documentElement.getAttribute('data-theme')){
     document.documentElement.setAttribute('data-theme',
