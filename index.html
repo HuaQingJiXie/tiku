@@ -28,22 +28,12 @@
   html,body{margin:0;padding:0}
   body{
     background:var(--bg); color:var(--text);
-    font-family:var(--font);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     font-size:16px; line-height:1.65;
     padding-bottom:env(safe-area-inset-bottom);
   }
-  :root{
-    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    --font-pf:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    --font-st:"Songti SC","SimSun","STSong","Noto Serif SC",serif;
-    --font-kt:"Kaiti SC","KaiTi","STKaiti","Noto Serif SC",serif;
-    --font-fs:"FangSong","STFangsong","Fangsong SC","Songti SC","Noto Serif SC",serif;
-  }
-  html[data-font="pf"]{--font:var(--font-pf)}
-  html[data-font="st"]{--font:var(--font-st)}
-  html[data-font="kt"]{--font:var(--font-kt)}
-  html[data-font="fs"]{--font:var(--font-fs)}
   header{
+    position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
     padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--line);
   }
   header h1{font-size:16px; margin:0; font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -139,6 +129,16 @@
   @media (prefers-reduced-motion: reduce){
     #q-anim.slide-l,#q-anim.slide-r{animation:none}
   }
+  .note-card{padding:12px 14px}
+  .note-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
+  .note-state{font-size:11.5px; color:var(--sub)}
+  .note-input{
+    width:100%; box-sizing:border-box; resize:vertical; min-height:52px;
+    border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text);
+    padding:9px 11px; font-size:14px; line-height:1.65; font-family:inherit; outline:none;
+  }
+  .note-input:focus{border-color:var(--accent)}
+  .note-input::placeholder{color:var(--sub); opacity:.8}
   .swipe-tip{
     display:flex; align-items:center; justify-content:center; gap:9px;
     margin:12px 0 0; font-size:11.5px; color:var(--sub); user-select:none;
@@ -216,10 +216,6 @@
       <button class="btn btn-ghost" id="stats-btn" onclick="show('stats')">我的数据（正确率）</button>
       <div class="hint">答案就在题库里，选中即判对错。错的题会自动进错题本，下次可以直接只刷错的。</div>
     </div>
-    <div class="card">
-      <div class="label" style="text-align:center">字体</div>
-      <div class="chips" id="font-chips" style="justify-content:center"></div>
-    </div>
   </section>
 
   <!-- 刷题 -->
@@ -242,6 +238,13 @@
         <button class="btn btn-ghost" onclick="prevQ()">上一题</button>
         <button class="btn btn-main" id="next-btn" onclick="nextQ()">下一题</button>
       </div>
+    </div>
+    <div class="card note-card">
+      <div class="note-head">
+        <span class="label" style="margin:0">我的备注 · 只存这台设备</span>
+        <span class="note-state" id="note-state"></span>
+      </div>
+      <textarea class="note-input" id="note" rows="2" placeholder="写点自己的注解：易混点、记忆口诀、错在哪"></textarea>
     </div>
     <div class="swipe-tip" id="swipe-tip">
       <span class="ar">←</span><span>左右滑动切题</span><span class="ar">→</span>
@@ -317,26 +320,6 @@ function reloadPage(){
   location.replace(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now());
 }
 
-/* ---------- 字体 ---------- */
-const FONT_KEY = 'tiku_font';
-const FONTS = [['pf', '苹方'], ['st', '宋体'], ['kt', '楷体'], ['fs', '仿宋']];
-function applyFont(k){
-  document.documentElement.setAttribute('data-font', k);
-}
-function setFont(k){
-  applyFont(k);
-  try{ localStorage.setItem(FONT_KEY, k); }catch(e){}
-  renderFonts();
-}
-function renderFonts(){
-  const w = document.getElementById('font-chips');
-  if(!w) return;
-  const cur = document.documentElement.getAttribute('data-font') || 'pf';
-  w.innerHTML = FONTS.map(([k, n]) =>
-    `<button class="chip" aria-pressed="${cur === k}" onclick="setFont('${k}')">${n}</button>`
-  ).join('');
-}
-
 /* ---------- 主题 ---------- */
 function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme');
@@ -355,7 +338,6 @@ function counts(ch, t){
   return ITEMS.filter(q => (ch < 0 || q.c === ch) && (t === '全部' || q.t === t)).length;
 }
 function renderHome(){
-  renderFonts();
   document.getElementById('hdr-title').textContent = bankName() + '题库';
   const bw = document.getElementById('b-chips');
   bw.innerHTML = BANKS.map((b,i) =>
@@ -461,6 +443,7 @@ function renderQuestion(dir){
   if(uiAnswered) reveal(S.answers[S.pos]);
   playSlide(dir);
   renderEnc();
+  renderNote();
   window.scrollTo({top:0, behavior:'instant'});
 }
 function pickTF(v){
@@ -539,6 +522,46 @@ function finish(){
   saveSession();
   show('home'); renderHome();
   toast(`本组 ${total} 题，答对 ${right} 题`);
+}
+
+/* ---------- 做题备注（只存本机，不上传） ---------- */
+function noteKey(){ return 'tiku_notes_' + BANKS[B].id; }
+function notesStore(){
+  try{ return JSON.parse(localStorage.getItem(noteKey()) || '{}'); }catch(e){ return {}; }
+}
+function saveNoteFor(qi, text){
+  const o = notesStore();
+  if(text && text.trim()) o[qi] = text;
+  else delete o[qi];
+  try{ localStorage.setItem(noteKey(), JSON.stringify(o)); }catch(e){}
+}
+function renderNote(){
+  const ta = document.getElementById('note');
+  if(!ta) return;
+  const v = notesStore()[uiCur] || '';
+  ta.value = v;
+  const st = document.getElementById('note-state');
+  if(st) st.textContent = v ? '已写' : '';
+  autoGrow(ta);
+}
+function autoGrow(el){
+  el.style.height = 'auto';
+  el.style.height = Math.min(220, el.scrollHeight + 2) + 'px';
+}
+let noteTimer = null;
+function bindNote(){
+  const ta = document.getElementById('note');
+  if(!ta) return;
+  ta.addEventListener('input', () => {
+    autoGrow(ta);
+    const st = document.getElementById('note-state');
+    if(st) st.textContent = '保存中…';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      saveNoteFor(uiCur, ta.value);
+      if(st) st.textContent = ta.value.trim() ? '已保存' : '已清空';
+    }, 400);
+  });
 }
 
 /* ---------- 今日打卡与鼓励 ---------- */
@@ -759,10 +782,11 @@ function markSwipeSeen(){
     document.documentElement.setAttribute('data-theme',
       window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   }
-  try{ applyFont(localStorage.getItem(FONT_KEY) || 'pf'); }catch(e){ applyFont('pf'); }
+  try{ localStorage.removeItem('tiku_font'); }catch(e){}
   loadStore(); syncThemeBtn(); renderHome();
   try{ if(localStorage.getItem('tiku_swipe_seen')) document.getElementById('swipe-tip').hidden = true; }catch(e){}
   document.title = bankName() + ' · 刷题';
+  bindNote();
   document.getElementById('wrong-btn').addEventListener('contextmenu', e=>{ e.preventDefault(); show('wrong'); });
   const wb = document.getElementById('wrong-btn');
   wb.onclick = function(){ if(Object.keys(wrongMap).length) startWrong(); else show('wrong'); };
