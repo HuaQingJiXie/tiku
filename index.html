@@ -129,6 +129,19 @@
   @media (prefers-reduced-motion: reduce){
     #q-anim.slide-l,#q-anim.slide-r{animation:none}
   }
+  .swipe-tip{
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    margin:12px 0 0; font-size:11.5px; color:var(--sub); user-select:none;
+  }
+  .swipe-tip[hidden]{display:none}
+  .swipe-tip .ar{font-size:13px; line-height:1; opacity:.8}
+  .swipe-tip .ar:first-child{animation:nudgeL 2.6s ease-in-out infinite}
+  .swipe-tip .ar:last-child{animation:nudgeR 2.6s ease-in-out infinite}
+  @keyframes nudgeL{0%,100%{transform:translateX(0); opacity:.5}50%{transform:translateX(-4px); opacity:1}}
+  @keyframes nudgeR{0%,100%{transform:translateX(0); opacity:.5}50%{transform:translateX(4px); opacity:1}}
+  @media (prefers-reduced-motion: reduce){
+    .swipe-tip .ar:first-child,.swipe-tip .ar:last-child{animation:none}
+  }
   .enc{display:flex; flex-direction:column; align-items:center; gap:7px; margin:16px 0 6px}
   .enc-btn{
     border:1px solid var(--line); background:var(--card); color:var(--text);
@@ -215,6 +228,9 @@
         <button class="btn btn-ghost" onclick="prevQ()">上一题</button>
         <button class="btn btn-main" id="next-btn" onclick="nextQ()">下一题</button>
       </div>
+    </div>
+    <div class="swipe-tip" id="swipe-tip">
+      <span class="ar">←</span><span>左右滑动切题</span><span class="ar">→</span>
     </div>
     <div class="enc">
       <button class="enc-btn" id="enc-btn" onclick="encourage()">给我加个油</button>
@@ -647,6 +663,11 @@ function toast(msg){
 }
 
 /* ---------- 左右滑动翻页 ---------- */
+function markSwipeSeen(){
+  try{ localStorage.setItem('tiku_swipe_seen', '1'); }catch(e){}
+  const t = document.getElementById('swipe-tip');
+  if(t) t.hidden = true;
+}
 (function bindSwipe(){
   const el = document.getElementById('q-anim');
   if(!el) return;
@@ -683,6 +704,7 @@ function toast(msg){
     el.style.transform = ''; el.style.opacity = '';
     setTimeout(() => { el.style.transition = ''; }, 200);
     if(Math.abs(moved) > 60){
+      markSwipeSeen();
       if(moved < 0){
         if(S.pos < S.pool.length - 1) nextQ();
         else toast('这一组刷完了，共 ' + S.pool.length + ' 题');
@@ -703,6 +725,7 @@ function toast(msg){
       window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   }
   loadStore(); syncThemeBtn(); renderHome();
+  try{ if(localStorage.getItem('tiku_swipe_seen')) document.getElementById('swipe-tip').hidden = true; }catch(e){}
   document.title = bankName() + ' · 刷题';
   document.getElementById('wrong-btn').addEventListener('contextmenu', e=>{ e.preventDefault(); show('wrong'); });
   const wb = document.getElementById('wrong-btn');
