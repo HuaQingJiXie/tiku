@@ -47,7 +47,12 @@
     .icon-btn{padding:6px 7px; font-size:12.5px}
     header .sub{display:none}
   }
-  main{padding:14px 14px 40px; max-width:720px; margin:0 auto}
+  main{padding:14px 14px 64px; max-width:720px; margin:0 auto}
+  .site-foot{
+    position:fixed; left:0; right:0; bottom:calc(8px + env(safe-area-inset-bottom));
+    text-align:center; font-size:12.5px; letter-spacing:1.5px;
+    color:var(--sub); opacity:.65; pointer-events:none; z-index:15;
+  }
   .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow); margin-bottom:12px}
   .label{font-size:13px; color:var(--sub); margin:2px 0 8px}
   .chips{display:flex; flex-wrap:wrap; gap:8px}
@@ -300,6 +305,8 @@
 </main>
 
 <div id="fx"></div>
+<footer class="site-foot">Bz</footer>
+
 <div class="toast" id="toast"></div>
 
 <script>
